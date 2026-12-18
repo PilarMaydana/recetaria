@@ -1,6 +1,6 @@
 import type { Item, Preferencias, Receta } from "../tipos";
 import { ANIMALES, CARNES, CON_GLUTEN, LACTEOS } from "../catalogo";
-import { diasHasta, enumerar, normalizar } from "../utilidades";
+import { diasHasta, enumerar, hayStock, normalizar } from "../utilidades";
 import { RECETAS_LOCALES } from "./catalogo-local";
 
 /**
@@ -10,7 +10,7 @@ import { RECETAS_LOCALES } from "./catalogo-local";
  */
 
 const enAlacena = (items: Item[], nombre: string) =>
-  items.find((i) => normalizar(i.nombre) === normalizar(nombre) && i.cantidad > 0);
+  items.find((i) => normalizar(i.nombre) === normalizar(nombre) && hayStock(i));
 
 export function esApta(ingredientes: string[], p: Preferencias) {
   const ns = ingredientes.map(normalizar);

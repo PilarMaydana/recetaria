@@ -5,17 +5,19 @@ import { estadoStock, formatearCantidad, iconoSeccion, textoVencimiento } from "
 export function TarjetaItem({
   item,
   seccion,
+  umbral,
   alSumar,
   alRestar,
   alEditar,
 }: {
   item: Item;
   seccion?: Seccion;
+  umbral: number;
   alSumar: () => void;
   alRestar: () => void;
   alEditar: () => void;
 }) {
-  const e = estadoStock(item);
+  const e = estadoStock(item, umbral);
   const v = textoVencimiento(item);
   const icono = iconoSeccion(seccion?.nombre ?? "");
   return (

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { VistaRecetas } from "@/components/recetas/VistaRecetas";
 import { obtenerContextoConHogar } from "@/lib/datos";
-import { iaDisponible } from "@/lib/recetas/ia";
+import { geminiDisponible } from "@/lib/recetas/gemini";
+import { claudeDisponible } from "@/lib/recetas/ia";
 import { sugerirLocal } from "@/lib/recetas/motor-local";
 import type { Item, Preferencias, Seccion } from "@/lib/tipos";
 import { aISO, hoy } from "@/lib/utilidades";
@@ -30,7 +31,7 @@ export default async function PaginaRecetas({ searchParams }: { searchParams: Pr
       misPrefs={listaPrefs.find((p) => p.usuario_id === perfil.id)}
       kcalHoy={consumo.data?.kcal ?? 0}
       iniciales={sugerirLocal(listaItems, listaPrefs, "")}
-      conIA={iaDisponible()}
+      conIA={geminiDisponible() || claudeDisponible()}
       pedidoInicial={(await searchParams).pedido ?? ""}
     />
   );

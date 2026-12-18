@@ -26,11 +26,18 @@ export const obtenerContexto = cache(async () => {
 
   const { data: filas } = await supabase
     .from("miembros_hogar")
-    .select("hogares(id, nombre, codigo, miembros_hogar(perfiles(id, nombre, color)))")
+    .select("hogares(id, nombre, codigo, umbral_bajo, admin_id, miembros_hogar(unido_en, perfiles(id, nombre, color)))")
     .eq("usuario_id", perfil.id);
 
   type Fila = {
-    hogares: { id: string; nombre: string; codigo: string; miembros_hogar: { perfiles: Perfil }[] };
+    hogares: {
+      id: string;
+      nombre: string;
+      codigo: string;
+      umbral_bajo: number;
+      admin_id: string | null;
+      miembros_hogar: { unido_en: string; perfiles: Perfil }[];
+    };
   };
   const hogares: HogarConMiembros[] = ((filas ?? []) as unknown as Fila[])
     .map((f) => f.hogares)
@@ -39,7 +46,12 @@ export const obtenerContexto = cache(async () => {
       id: h.id,
       nombre: h.nombre,
       codigo: h.codigo,
-      miembros: h.miembros_hogar.map((m) => m.perfiles).filter(Boolean),
+      umbral_bajo: h.umbral_bajo,
+      admin_id: h.admin_id,
+      miembros: [...h.miembros_hogar]
+        .sort((a, b) => a.unido_en.localeCompare(b.unido_en))
+        .map((m) => m.perfiles)
+        .filter(Boolean),
     }))
     .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
 

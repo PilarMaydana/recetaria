@@ -7,7 +7,7 @@ import { Icono } from "@/components/ui/Icono";
 import { ICONO_CATEGORIA, ORDEN_CATEGORIAS, categoriaDe, seccionSugerida } from "@/lib/catalogo";
 import type { HogarConMiembros, Item, ItemLista, Seccion } from "@/lib/tipos";
 import { useAcciones } from "@/lib/useAcciones";
-import { UNIDADES, capitalizar, formatearCantidad, normalizar, plural, stockBajo } from "@/lib/utilidades";
+import { UNIDADES, cantidadUtil, capitalizar, formatearCantidad, normalizar, plural, stockBajo } from "@/lib/utilidades";
 
 export function VistaLista({
   hogar,
@@ -72,12 +72,12 @@ export function VistaLista({
   }
 
   async function sumarBajos() {
-    const nuevos = stockBajo(items)
+    const nuevos = stockBajo(items, hogar.umbral_bajo)
       .filter((i) => !yaEnLista(i.nombre))
       .map((i) => ({
         hogar_id: hogar.id,
         nombre: i.nombre,
-        cantidad: +(i.cantidad_max - i.cantidad).toFixed(2) || 1,
+        cantidad: +(i.cantidad_max - cantidadUtil(i)).toFixed(2) || 1,
         unidad: i.unidad,
         seccion_destino_id: i.seccion_id,
         sugerido: true,
@@ -136,7 +136,10 @@ export function VistaLista({
         <span className="bub"><Icono nombre="info" /></span>
         <div>
           <b>Al tildar un producto, se reabastece automáticamente tu alacena.</b>
-          <small>Si te equivocaste, destildalo y se descuenta.</small>
+          <small>
+            Si te equivocaste, destildalo y se descuenta. Lo que baja de {hogar.umbral_bajo}% o se agota se suma solo como
+            “Sugerido”; si lo quitás, no vuelve hasta que se reponga y vuelva a bajar.
+          </small>
         </div>
       </div>
 

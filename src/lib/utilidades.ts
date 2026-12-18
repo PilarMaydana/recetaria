@@ -44,6 +44,12 @@ export function hoy() {
   d.setHours(0, 0, 0, 0);
   return d;
 }
+/** Fecha "AAAA-MM-DD" dentro de n días */
+export const enDias = (n: number) => {
+  const d = hoy();
+  d.setDate(d.getDate() + n);
+  return aISO(d);
+};
 export const aISO = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
@@ -72,23 +78,39 @@ export function hace(fechaISO: string) {
 }
 
 // ---------- Estado del stock ----------
+// Regla: lo vencido no cuenta como stock (ni para recetas ni para el estado).
+// El umbral de "poco stock" lo define cada hogar (30% por defecto).
+export const UMBRAL_POR_DEFECTO = 30;
+
 export type EstadoStock = { texto: string; clase: string; color: string; ratio: number };
 
-export function estadoStock(it: Item): EstadoStock {
+export const estaVencido = (it: Item) => it.cantidad > 0 && (diasHasta(it.vence) ?? 0) < 0;
+
+/** Cantidad que se puede usar de verdad (0 si está vencido) */
+export const cantidadUtil = (it: Item) => (estaVencido(it) ? 0 : it.cantidad);
+
+export const hayStock = (it: Item) => cantidadUtil(it) > 0;
+
+export function estadoStock(it: Item, umbral = UMBRAL_POR_DEFECTO): EstadoStock {
   const r = it.cantidad_max ? it.cantidad / it.cantidad_max : 0;
+  if (estaVencido(it)) return { texto: "Vencido", clase: "b-out", color: "var(--red)", ratio: r };
   if (it.cantidad <= 0) return { texto: "Agotado", clase: "b-out", color: "transparent", ratio: 0 };
-  if (r < 0.3) return { texto: "Bajo", clase: "b-low", color: "var(--warn)", ratio: r };
+  if (r * 100 < umbral) return { texto: "Bajo", clase: "b-low", color: "var(--warn)", ratio: r };
   if (r < 0.8) return { texto: "Suficiente", clase: "", color: "var(--ok)", ratio: r };
   return { texto: "Lleno", clase: "b-full", color: "var(--g)", ratio: r };
 }
 
-export const stockBajo = (items: Item[]) =>
-  items.filter((i) => i.cantidad_max > 0 && i.cantidad / i.cantidad_max < 0.3);
+/** Productos con poco stock o agotados (lo vencido cuenta como agotado) */
+export const stockBajo = (items: Item[], umbral = UMBRAL_POR_DEFECTO) =>
+  items.filter((i) => i.cantidad_max > 0 && (cantidadUtil(i) * 100) / i.cantidad_max < umbral);
 
+/** Vencen en 3 días o menos (sin contar los ya vencidos) */
 export const porVencer = (items: Item[]) =>
   items
-    .filter((i) => i.cantidad > 0 && i.vence && (diasHasta(i.vence) ?? 99) <= 3)
+    .filter((i) => i.cantidad > 0 && i.vence && !estaVencido(i) && (diasHasta(i.vence) ?? 99) <= 3)
     .sort((a, b) => (diasHasta(a.vence) ?? 0) - (diasHasta(b.vence) ?? 0));
+
+export const vencidos = (items: Item[]) => items.filter(estaVencido);
 
 /** Ícono sugerido para una sección según su nombre */
 export function iconoSeccion(nombre: string) {

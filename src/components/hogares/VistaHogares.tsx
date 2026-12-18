@@ -11,7 +11,7 @@ import { useAcciones } from "@/lib/useAcciones";
 import { hace } from "@/lib/utilidades";
 import { CrearHogar, UnirseHogar } from "./FormulariosHogar";
 
-type Abierto = { tipo: "crear" | "unirse" } | { tipo: "invitar" | "renombrar"; hogar: HogarConMiembros } | null;
+type Abierto = { tipo: "crear" | "unirse" } | { tipo: "invitar" | "renombrar" | "admin"; hogar: HogarConMiembros } | null;
 
 export function VistaHogares({
   yo, hogares, activo, actividad, productos, enLista,
@@ -35,13 +35,49 @@ export function VistaHogares({
     avisar(`Estás en ${hogares.find((h) => h.id === id)?.nombre}`);
   });
 
+  // Al salir el administrador, el rol pasa solo al miembro más antiguo.
+  // Si sale el último miembro, el hogar se borra.
   async function salir(h: HogarConMiembros) {
-    if (!confirm(`¿Seguro que querés salir de ${h.nombre}?`)) return;
-    const ok = await ejecutar(() => supabase.from("miembros_hogar").delete().eq("hogar_id", h.id).eq("usuario_id", yo.id), `Saliste de ${h.nombre}`);
+    const ultimo = h.miembros.length === 1;
+    const aviso = ultimo
+      ? `Sos la única persona en ${h.nombre}: si salís, el hogar se borra con todo lo que tiene. ¿Seguro?`
+      : `¿Seguro que querés salir de ${h.nombre}?`;
+    if (!confirm(aviso)) return;
+    const ok = await ejecutar(() => supabase.rpc("salir_hogar", { p_hogar: h.id }), `Saliste de ${h.nombre}`);
+    if (ok) irAOtro(h.id);
+  }
+
+  function irAOtro(sinEste: string) {
+    const otro = hogares.find((x) => x.id !== sinEste);
+    if (otro) entrar(otro.id);
+    else router.push("/bienvenida");
+  }
+
+  // ---- Acciones del administrador ----
+  async function echar(h: HogarConMiembros, persona: Perfil) {
+    if (!confirm(`¿Sacar a ${persona.nombre} de ${h.nombre}?`)) return;
+    await ejecutar(() => supabase.rpc("echar_miembro", { p_hogar: h.id, p_usuario: persona.id }), `${persona.nombre} ya no es parte del hogar`);
+  }
+  async function pasarAdmin(h: HogarConMiembros, persona: Perfil) {
+    if (!confirm(`¿Pasarle la administración de ${h.nombre} a ${persona.nombre}? Vas a dejar de ser administrador/a.`)) return;
+    const ok = await ejecutar(() => supabase.rpc("transferir_admin", { p_hogar: h.id, p_usuario: persona.id }), `Ahora ${persona.nombre} administra el hogar`);
+    if (ok) setAbierto(null);
+  }
+  async function nuevoCodigo(h: HogarConMiembros) {
+    if (!confirm("El código actual va a dejar de servir. ¿Generar uno nuevo?")) return;
+    await ejecutar(() => supabase.rpc("regenerar_codigo", { p_hogar: h.id }), "Código nuevo generado");
+  }
+  async function cambiarUmbral(h: HogarConMiembros, valor: number) {
+    const umbral = Math.min(90, Math.max(5, Math.round(valor) || 30));
+    if (umbral === h.umbral_bajo) return;
+    await ejecutar(() => supabase.rpc("cambiar_umbral", { p_hogar: h.id, p_umbral: umbral }), `Aviso de poco stock: menos del ${umbral}%`);
+  }
+  async function borrar(h: HogarConMiembros) {
+    if (prompt(`Esto borra ${h.nombre} con su alacena, lista e historial, para todos. Escribí BORRAR para confirmar.`) !== "BORRAR") return;
+    const ok = await ejecutar(() => supabase.rpc("borrar_hogar", { p_hogar: h.id }), `${h.nombre} se borró`);
     if (ok) {
-      const otro = hogares.find((x) => x.id !== h.id);
-      if (otro) entrar(otro.id);
-      else router.push("/bienvenida");
+      setAbierto(null);
+      irAOtro(h.id);
     }
   }
 
@@ -80,13 +116,21 @@ export function VistaHogares({
             <p className="sub" style={{ fontSize: 15 }}>{productos[h.id] ?? 0} productos · {enLista[h.id] ?? 0} en la lista</p>
             <div style={{ margin: "10px 0" }}>
               {h.miembros.map((m) => (
-                <div key={m.id} className="mem"><Avatar perfil={m} /><span>{m.nombre}{m.id === yo.id ? " (vos)" : ""}</span></div>
+                <div key={m.id} className="mem">
+                  <Avatar perfil={m} />
+                  <span>{m.nombre}{m.id === yo.id ? " (vos)" : ""}</span>
+                  {m.id === h.admin_id && <span className="badge">Administra</span>}
+                </div>
               ))}
             </div>
-            <p style={{ fontSize: 14, margin: "0 0 14px" }}>Código para invitar: <span className="code">{h.codigo}</span></p>
+            <p style={{ fontSize: 14, margin: "0 0 6px" }}>Código para invitar: <span className="code">{h.codigo}</span></p>
+            <p style={{ fontSize: 14, margin: "0 0 14px", color: "var(--mute)" }}>Aviso de poco stock: menos del {h.umbral_bajo}%</p>
             <div className="row">
               <button className="btn s sm" onClick={() => setAbierto({ tipo: "invitar", hogar: h })}><Icono nombre="users" />Invitar</button>
               <button className="btn s sm" onClick={() => setAbierto({ tipo: "renombrar", hogar: h })}><Icono nombre="pen" />Renombrar</button>
+              {h.admin_id === yo.id && (
+                <button className="btn s sm" onClick={() => setAbierto({ tipo: "admin", hogar: h })}><Icono nombre="preferencias" />Administrar</button>
+              )}
               <button className="btn s sm" onClick={() => salir(h)}>Salir</button>
             </div>
           </section>
@@ -127,6 +171,41 @@ export function VistaHogares({
             </p>
           </>
         )}
+      </Dialogo>
+      <Dialogo abierto={abierto?.tipo === "admin"} titulo={abierto?.tipo === "admin" ? `Administrar ${abierto.hogar.nombre}` : ""} alCerrar={() => setAbierto(null)}>
+        {abierto?.tipo === "admin" && (() => {
+          // Se lee el hogar actualizado (después de cada cambio se refresca la lista)
+          const h = hogares.find((x) => x.id === abierto.hogar.id) ?? abierto.hogar;
+          const otros = h.miembros.filter((m) => m.id !== yo.id);
+          return (
+            <>
+              <label className="campo">
+                Avisar &quot;poco stock&quot; cuando quede menos del… (%)
+                <input type="number" min={5} max={90} step={5} defaultValue={h.umbral_bajo} onBlur={(e) => cambiarUmbral(h, Number(e.target.value))} />
+              </label>
+              <div>
+                <h4 style={{ margin: "4px 0" }}>Integrantes</h4>
+                {otros.length ? (
+                  <ul className="act">
+                    {otros.map((m) => (
+                      <li key={m.id}>
+                        <Avatar perfil={m} /><span>{m.nombre}</span>
+                        <span className="row" style={{ marginLeft: "auto", gap: 8 }}>
+                          <button className="btn s sm" onClick={() => pasarAdmin(h, m)}>Pasarle la administración</button>
+                          <button className="btn s sm" onClick={() => echar(h, m)}>Sacar</button>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : <p className="note" style={{ padding: 0 }}>Todavía no hay nadie más en este hogar.</p>}
+              </div>
+              <div className="row">
+                <button className="btn s" onClick={() => nuevoCodigo(h)}>Generar código nuevo ({h.codigo})</button>
+                <button className="btn s" style={{ color: "var(--red)" }} onClick={() => borrar(h)}><Icono nombre="trash" />Borrar hogar</button>
+              </div>
+            </>
+          );
+        })()}
       </Dialogo>
       <Dialogo abierto={abierto?.tipo === "renombrar"} titulo="Renombrar hogar" alCerrar={() => setAbierto(null)}>
         {abierto?.tipo === "renombrar" && (

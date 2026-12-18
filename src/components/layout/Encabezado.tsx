@@ -7,7 +7,7 @@ import { Icono } from "@/components/ui/Icono";
 import { cerrarSesion } from "@/app/acciones";
 import type { HogarConMiembros, Perfil } from "@/lib/tipos";
 
-export type AvisoStock = { nombre: string; detalle: string; tipo: "vence" | "bajo" };
+export type AvisoStock = { nombre: string; detalle: string; tipo: "vence" | "vencido" | "bajo" };
 
 export function Encabezado({ hogar, yo, avisos }: { hogar: HogarConMiembros; yo: Perfil; avisos: AvisoStock[] }) {
   const [abierto, setAbierto] = useState<"avisos" | "cuenta" | null>(null);
@@ -52,7 +52,7 @@ export function Encabezado({ hogar, yo, avisos }: { hogar: HogarConMiembros; yo:
               <ul className="act">
                 {avisos.map((a) => (
                   <li key={a.tipo + a.nombre}>
-                    <Icono nombre={a.tipo === "vence" ? "clock" : "alacena"} />
+                    <Icono nombre={a.tipo === "bajo" ? "alacena" : a.tipo === "vencido" ? "trash" : "clock"} />
                     <span><b>{a.nombre}</b> · {a.detalle}</span>
                   </li>
                 ))}
