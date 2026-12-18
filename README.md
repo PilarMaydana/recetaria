@@ -17,14 +17,16 @@ Tu cocina inteligente: cargá la alacena de tu casa, armá la lista del súper y
 |---|---|---|
 | Web | [Next.js 16](https://nextjs.org) + React + TypeScript | Las pantallas y el servidor |
 | Base de datos y login | [Supabase](https://supabase.com) (plan gratis) | Guarda todo, maneja las cuentas con email y contraseña |
-| IA | [Claude](https://www.anthropic.com) de Anthropic (opcional) | Genera las recetas |
+| IA | [Gemini](https://aistudio.google.com) de Google y [Claude](https://www.anthropic.com) de Anthropic (las dos opcionales) | Generan las recetas |
 
 ## Cómo está organizado el código
 
 ```
 recetaria/
 ├── supabase/
-│   └── migrations/0001_esquema_inicial.sql   ← tablas, permisos y funciones de la base
+│   └── migrations/
+│       ├── 0001_esquema_inicial.sql      ← tablas, permisos y funciones de la base
+│       └── 0002_reglas_de_negocio.sql    ← administrador, avisos de stock, vencidos, límite de IA
 ├── src/
 │   ├── app/                      ← cada carpeta es una pantalla (una URL)
 │   │   ├── (app)/                ← pantallas con menú (requieren sesión)
@@ -80,8 +82,9 @@ npm install
 1. Entrá a [supabase.com](https://supabase.com), creá una cuenta y un proyecto nuevo (anotá la contraseña de la base, aunque no la vas a necesitar acá).
 2. En el panel del proyecto, andá a **SQL Editor → New query**.
 3. Abrí el archivo `supabase/migrations/0001_esquema_inicial.sql`, copiá todo su contenido, pegalo y tocá **Run**. Tiene que decir *Success*.
-4. Andá a **Authentication → Sign In / Providers → Email** y, para probar más rápido, apagá **Confirm email** (si lo dejás prendido, cada cuenta nueva tiene que confirmar desde su email).
-5. Andá a **Authentication → URL Configuration** y en **Site URL** poné `http://localhost:3000` (cuando la publiques, la cambiás por la dirección real).
+4. Hacé lo mismo con `supabase/migrations/0002_reglas_de_negocio.sql` (en una consulta nueva). Siempre en orden: primero 0001, después 0002. Si ya tenías la base creada con la 0001, corré solo la 0002.
+5. Andá a **Authentication → Sign In / Providers → Email** y, para probar más rápido, apagá **Confirm email** (si lo dejás prendido, cada cuenta nueva tiene que confirmar desde su email).
+6. Andá a **Authentication → URL Configuration** y en **Site URL** poné `http://localhost:3000` (cuando la publiques, la cambiás por la dirección real).
 
 ### 4. Cargá las claves
 
@@ -89,7 +92,10 @@ npm install
 2. En Supabase, tocá **Connect** (arriba) o andá a **Project Settings → API Keys**, y copiá:
    - la **Project URL** → en `NEXT_PUBLIC_SUPABASE_URL`
    - la **Publishable key** (empieza con `sb_publishable_`; si tu proyecto muestra la *anon key*, sirve igual) → en `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
-3. *(Opcional, para recetas con IA de verdad)* creá una clave en [console.anthropic.com](https://console.anthropic.com) → **API Keys** y pegala en `ANTHROPIC_API_KEY`. Es un servicio pago por uso (cada pedido de recetas cuesta centavos de dólar). Sin esta clave la app funciona igual, con un recetario básico incluido.
+3. *(Opcional, recomendado)* **Gemini**, la IA principal para recetas: entrá a [aistudio.google.com](https://aistudio.google.com) con tu cuenta de Google → **Get API key → Create API key** y pegala en `GEMINI_API_KEY`. Tiene un nivel gratuito. Ojo: la suscripción a Gemini Pro (la app de Gemini) **no** trae una clave de API; la clave sale siempre de AI Studio.
+4. *(Opcional)* **Claude**, la IA de respaldo: creá una clave en [console.anthropic.com](https://console.anthropic.com) → **API Keys** y pegala en `ANTHROPIC_API_KEY`. Es pago por uso (centavos de dólar por pedido). Se usa solo si Gemini no está o falla, y como máximo **5 veces por día por hogar** (lo cambiás con `LIMITE_DIARIO_CLAUDE`).
+
+Sin ninguna de las dos claves la app funciona igual, con un recetario básico incluido. El orden es: Gemini → Claude (hasta el límite del día) → recetario básico.
 
 > ⚠️ `.env.local` tiene tus claves: **nunca** lo subas a GitHub (ya está excluido en `.gitignore`).
 
@@ -123,11 +129,16 @@ Conviene trabajar en una rama nueva para cada cambio y abrir un *Pull Request* e
 
 ## Publicarla en internet (cuando quieras)
 
-La forma más simple es [Vercel](https://vercel.com) (gratis para proyectos personales): *Add New → Project*, elegís el repo `recetaria`, cargás las mismas 3 variables de `.env.local` y listo. Después, en Supabase, poné la dirección que te da Vercel en **Authentication → URL Configuration → Site URL**.
+La forma más simple es [Vercel](https://vercel.com) (gratis para proyectos personales): *Add New → Project*, elegís el repo `recetaria`, cargás las mismas variables de `.env.local` y listo. Después, en Supabase, poné la dirección que te da Vercel en **Authentication → URL Configuration → Site URL**.
 
 ## Cómo funciona por dentro (resumen)
 
 - **Seguridad:** cada tabla tiene reglas (*Row Level Security*) para que solo los miembros de un hogar vean y editen sus datos.
 - **Reabastecer al tildar:** la función `tildar_compra` de la base suma el producto a la alacena (convierte g↔kg y ml↔L) y guarda qué cambió para poder deshacerlo al destildar.
 - **Invitar:** cada hogar tiene un código (ej. `DEPTO-4821`). Quien lo use después de crear su cuenta entra al hogar.
-- **Recetas:** `src/app/api/recetas/route.ts` junta la alacena y las preferencias de quienes comen y se las pasa a la IA (`src/lib/recetas/ia.ts`). Si no hay clave o la IA falla, usa `motor-local.ts`.
+- **Recetas:** `src/app/api/recetas/route.ts` junta la alacena (sin lo vencido) y las preferencias de quienes comen, y prueba en orden Gemini (`src/lib/recetas/gemini.ts`), Claude (`src/lib/recetas/ia.ts`) y el recetario básico (`motor-local.ts`). La base cuenta los pedidos por hogar y por día en la tabla `uso_ia`.
+- **Poco stock:** un producto está *Bajo* cuando queda menos del 30% de su máximo. El administrador del hogar puede cambiar ese porcentaje en **Hogares → Administrar**.
+- **Lista automática:** cuando un producto pasa a *Bajo* o *Agotado*, se agrega solo a la lista como sugerido. Si alguien lo quita, no vuelve a aparecer hasta que el producto se reponga y vuelva a bajar.
+- **Vencidos:** lo vencido no cuenta como stock ni se usa en recetas. En la alacena aparece un aviso con **Lo tiré** (queda en 0) o **Sigue bien** (le cambiás la fecha o le sacás el vencimiento).
+- **Administrador:** quien crea el hogar lo administra. Solo esa persona puede sacar miembros, generar un código nuevo, cambiar el porcentaje de poco stock, borrar el hogar y pasarle la administración a otra persona. Todo lo demás lo edita cualquiera. Si se va, la administración pasa al miembro más antiguo.
+- **Preferencias:** cada persona edita solo las suyas; las de los demás se ven pero no se tocan.

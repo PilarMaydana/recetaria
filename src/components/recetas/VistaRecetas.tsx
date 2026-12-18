@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Icono } from "@/components/ui/Icono";
-import type { HogarConMiembros, Item, Perfil, Preferencias, Receta, Seccion } from "@/lib/tipos";
+import type { Fuente, HogarConMiembros, Item, Perfil, Preferencias, Receta, RespuestaRecetas, Seccion } from "@/lib/tipos";
 import { DialogoReceta } from "./DialogoReceta";
 import { evaluarReceta } from "./evaluar";
 import { TarjetaReceta } from "./TarjetaReceta";
@@ -23,7 +23,8 @@ export function VistaRecetas(props: {
   const { hogar, yo, items, secciones, misPrefs, kcalHoy, conIA } = props;
   const [pedido, setPedido] = useState(props.pedidoInicial);
   const [recetas, setRecetas] = useState<Receta[]>(props.iniciales.slice(0, 3));
-  const [fuente, setFuente] = useState<"ia" | "local" | "inicial">("inicial");
+  const [fuente, setFuente] = useState<Fuente | "inicial">("inicial");
+  const [aviso, setAviso] = useState("");
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState("");
   const [para, setPara] = useState<string[]>(hogar.miembros.map((m) => m.id));
@@ -40,9 +41,10 @@ export function VistaRecetas(props: {
         body: JSON.stringify({ pedido: texto, para: comensales }),
       });
       if (!r.ok) throw new Error();
-      const datos = (await r.json()) as { recetas: Receta[]; fuente: "ia" | "local" };
+      const datos = (await r.json()) as RespuestaRecetas;
       setRecetas(datos.recetas);
       setFuente(datos.fuente);
+      setAviso(datos.aviso ?? "");
       setDesde(0);
     } catch {
       setError("No pudimos traer recetas. Revisá tu conexión y probá de nuevo.");
@@ -64,7 +66,8 @@ export function VistaRecetas(props: {
     pedir(pedido, nuevo);
   }
 
-  const visibles = fuente === "ia" ? recetas : recetas.slice(desde, desde + 3).length ? recetas.slice(desde, desde + 3) : recetas.slice(0, 3);
+  const esIA = fuente === "gemini" || fuente === "claude";
+  const visibles = esIA ? recetas : recetas.slice(desde, desde + 3).length ? recetas.slice(desde, desde + 3) : recetas.slice(0, 3);
   const meta = misPrefs?.kcal_diarias ?? 2000;
   const pct = Math.min(kcalHoy / meta, 1);
   const C = 2 * Math.PI * 66;
@@ -89,7 +92,7 @@ export function VistaRecetas(props: {
         <div>
           <div className="h2" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
             <span className="row"><Icono nombre="spark" />Sugerencias del Chef IA</span>
-            <button className="btn s sm" disabled={cargando} onClick={() => (fuente === "ia" ? pedir() : setDesde(desde + 3))}>
+            <button className="btn s sm" disabled={cargando} onClick={() => (esIA ? pedir() : setDesde(desde + 3))}>
               <Icono nombre="spark" />Otras ideas
             </button>
           </div>
@@ -103,9 +106,15 @@ export function VistaRecetas(props: {
           </div>
           {!conIA && (
             <p className="note" style={{ padding: "0 0 12px" }}>
-              Modo sin IA: las ideas salen de un recetario básico. Configurá ANTHROPIC_API_KEY para recetas generadas por IA.
+              Modo sin IA: las ideas salen de un recetario básico. Configurá GEMINI_API_KEY o ANTHROPIC_API_KEY para recetas generadas por IA.
             </p>
           )}
+          {conIA && fuente !== "inicial" && !cargando && (
+            <p className="note" style={{ padding: "0 0 12px" }}>
+              {fuente === "gemini" ? "Ideas generadas por Gemini." : fuente === "claude" ? "Ideas generadas por Claude." : "Ideas del recetario básico."}
+            </p>
+          )}
+          {aviso && <p className="tip" style={{ margin: "0 0 12px", padding: "12px 16px" }}><small>{aviso}</small></p>}
           {error && <p className="error" style={{ marginBottom: 12 }}>{error}</p>}
           {cargando ? (
             <div className="empty cargando" style={{ justifyContent: "center" }}><Icono nombre="cargando" />El Chef está pensando…</div>

@@ -2,7 +2,13 @@
 
 export type Perfil = { id: string; nombre: string; color: string };
 
-export type Hogar = { id: string; nombre: string; codigo: string };
+export type Hogar = {
+  id: string;
+  nombre: string;
+  codigo: string;
+  umbral_bajo: number; // % por debajo del cual un producto tiene "poco stock"
+  admin_id: string | null;
+};
 
 export type Seccion = { id: string; hogar_id: string; nombre: string; orden: number };
 
@@ -15,6 +21,7 @@ export type Item = {
   cantidad_max: number;
   unidad: string;
   vence: string | null; // "AAAA-MM-DD"
+  sugerencia_descartada?: boolean;
 };
 
 export type ItemLista = {
@@ -60,3 +67,7 @@ export type Receta = {
   ingredientes: { nombre: string; cantidad: number; unidad: string }[];
   pasos: string[];
 };
+
+/** Quién generó las recetas: Gemini, Claude o el recetario básico incluido */
+export type Fuente = "gemini" | "claude" | "local";
+export type RespuestaRecetas = { recetas: Receta[]; fuente: Fuente; aviso?: string };

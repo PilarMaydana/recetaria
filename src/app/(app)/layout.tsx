@@ -7,7 +7,7 @@ import { Icono } from "@/components/ui/Icono";
 import { cerrarSesion } from "@/app/acciones";
 import { obtenerContextoConHogar } from "@/lib/datos";
 import type { Item } from "@/lib/tipos";
-import { porVencer, stockBajo, textoVencimiento } from "@/lib/utilidades";
+import { porVencer, stockBajo, textoVencimiento, vencidos } from "@/lib/utilidades";
 
 /** Estructura común de todas las pantallas: barra lateral, encabezado y menú de abajo */
 export default async function LayoutApp({ children }: { children: React.ReactNode }) {
@@ -16,8 +16,11 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
   const { data } = await supabase.from("items").select("*").eq("hogar_id", hogar.id);
   const items = (data ?? []) as Item[];
   const avisos: AvisoStock[] = [
+    ...vencidos(items).map((i) => ({ nombre: i.nombre, detalle: textoVencimiento(i).texto.toLowerCase(), tipo: "vencido" as const })),
     ...porVencer(items).map((i) => ({ nombre: i.nombre, detalle: textoVencimiento(i).texto.toLowerCase(), tipo: "vence" as const })),
-    ...stockBajo(items).map((i) => ({ nombre: i.nombre, detalle: i.cantidad > 0 ? "queda poco" : "agotado", tipo: "bajo" as const })),
+    ...stockBajo(items, hogar.umbral_bajo)
+      .filter((i) => !vencidos(items).includes(i))
+      .map((i) => ({ nombre: i.nombre, detalle: i.cantidad > 0 ? "queda poco" : "agotado", tipo: "bajo" as const })),
   ];
 
   return (

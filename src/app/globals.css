@@ -15,6 +15,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--fuente),
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
 button:disabled{opacity:.6;cursor:default}
+.chip:disabled{opacity:1}
 :focus-visible{outline:3px solid var(--am);outline-offset:2px}
 h1,h2,h3{margin:0;line-height:1.1}
 svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
@@ -130,6 +131,10 @@ main{padding:clamp(20px,4vw,48px) max(4vw,16px) 120px;max-width:1320px}
 .nm{border:0;background:none;padding:0;font:inherit;text-align:left;cursor:pointer}.nm:hover{text-decoration:underline}
 .fab{position:fixed;right:max(4vw,20px);bottom:28px;width:60px;height:60px;border-radius:99px;border:0;background:var(--g);color:var(--gi);display:none;place-items:center;box-shadow:0 8px 24px rgb(0 0 0/.2);z-index:4}
 .fab svg{width:28px;height:28px}
+
+.vencidos{border-color:color-mix(in srgb,var(--red) 45%,var(--line));margin-top:24px}
+.vencidos h3{color:var(--red)}
+.vencidos .act li{flex-wrap:wrap}
 
 /* ---------- Lista del súper ---------- */
 .tip{background:var(--ams);border:1px solid color-mix(in srgb,var(--am) 40%,transparent);border-radius:14px;padding:18px 20px;display:flex;gap:14px;align-items:center;margin:24px 0}

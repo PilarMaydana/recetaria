@@ -1,6 +1,6 @@
 import { seccionSugerida } from "@/lib/catalogo";
 import type { Item, Receta, Seccion } from "@/lib/tipos";
-import { normalizar } from "@/lib/utilidades";
+import { hayStock, normalizar } from "@/lib/utilidades";
 
 // Ingredientes que se asume que hay en cualquier casa
 const BASICOS = ["agua", "sal", "pimienta", "aceite"];
@@ -8,7 +8,7 @@ const BASICOS = ["agua", "sal", "pimienta", "aceite"];
 /** Compara una receta con la alacena: qué hay, qué falta y % de coincidencia */
 export function evaluarReceta(r: Receta, items: Item[]) {
   const ingredientes = r.ingredientes.map((ing) => {
-    const it = items.find((i) => normalizar(i.nombre) === normalizar(ing.nombre) && i.cantidad > 0);
+    const it = items.find((i) => normalizar(i.nombre) === normalizar(ing.nombre) && hayStock(i));
     const basico = BASICOS.includes(normalizar(ing.nombre));
     return { ...ing, item: it, tengo: !!it || basico };
   });
